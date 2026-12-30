@@ -18,7 +18,7 @@ jobs:
       matrix:
         channel: [chrome, msedge]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: npm install --no-save --prefix tests playwright@1.66.1
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1

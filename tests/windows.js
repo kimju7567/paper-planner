@@ -29,13 +29,13 @@ async function daily(where, url) {
 /* 진짜 디스크의 폴더를 연결한다. 폴더 고르기 창 대신 폴더를 끌어다 놓고, 권한 창은 키보드로 누른다 */
 const key = k => execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('${k}')`]);
 async function folder(url) {
-  const disk = path.join(tmp('pp-disk-'), '논문'); fs.mkdirSync(disk); fs.writeFileSync(path.join(disk, '내 메모.txt'), 'mine');
+  const disk = path.join(fs.mkdtempSync(path.join(process.env.RUNNER_TEMP || os.tmpdir(), 'pp-disk-')), '논문'); fs.mkdirSync(disk); fs.writeFileSync(path.join(disk, '내 메모.txt'), 'mine');
   const list = () => fs.readdirSync(disk, { recursive: true }).map(String).filter(f => fs.statSync(path.join(disk, f)).isFile()).map(f => f.replaceAll('\\', '/')).sort();
   const { c, p } = await open(tmp('pp-'), url + '#papers', false);
   for (const [t, topic] of [['CON', 'aux.'], ['a/b: c*d? "e" <f>|g', '촉매'], ['두 번째 논문. ', '촉매']]) { await p.click('.hd [data-a=addPaper]'); await p.fill('#a-x', t); await p.fill('#a-t', topic); await p.click('#a-only'); await p.waitForSelector('.dt .kb'); await upload(p, '.ac [data-a=up]', [pdf(t.length + '.pdf')]); await p.waitForSelector('.fl .fn'); if (await p.isVisible('.dt [data-a=close]')) await p.click('.dt [data-a=close]') }
-  await p.evaluate(() => { location.hash = 'files'; window.showDirectoryPicker = async () => window.G; document.addEventListener('drop', async e => { e.preventDefault(); e.stopImmediatePropagation(); window.G = await e.dataTransfer.items[0].getAsFileSystemHandle() }, { capture: true, once: true }) });
+  await p.evaluate(() => { location.hash = 'files'; window.showDirectoryPicker = async () => window.G; document.addEventListener('drop', async e => { e.preventDefault(); e.stopImmediatePropagation(); const i = e.dataTransfer.items; try { window.G = await i[0].getAsFileSystemHandle() } catch (x) { window.Gerr = i.length + ' items: ' + x.message } }, { capture: true, once: true }) });
   const s = await c.newCDPSession(p), data = { items: [], files: [disk], dragOperationsMask: 1 }; for (const type of ['dragEnter', 'dragOver', 'drop']) await s.send('Input.dispatchDragEvent', { type, x: 400, y: 320, data });
-  await p.waitForFunction(() => window.G); await p.bringToFront(); await p.click('[data-a=folder]'); await wait(1500);
+  await p.waitForFunction(() => window.G || window.Gerr); const err = await p.evaluate(() => window.Gerr); if (err) throw new Error('drop: ' + err); await p.bringToFront(); await p.click('[data-a=folder]'); await wait(1500);
   let how = 'no prompt'; const done = () => p.evaluate(() => /연결돼/.test(document.querySelector('.fb b')?.textContent || ''));
   if (WIN) for (const ks of [['{TAB}', '{ENTER}'], ['{TAB}', '{TAB}', '{ENTER}'], ['{ENTER}']]) { if (await done()) break; how = ks.join(''); for (const k of ks) { key(k); await wait(400) } await wait(1500) }
   await wait(1500); if (!await done()) { say(false, 'folder: permission window could not be pressed automatically', await p.textContent('.fb b')); return c.close() }
