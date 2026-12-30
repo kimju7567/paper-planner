@@ -1,0 +1,22 @@
+name: Windows test
+on:
+  push:
+    branches: [main]
+    paths: [docs/**, tests/**, .github/workflows/windows.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: [chrome, msedge]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --prefix tests playwright@1.66.1
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node tests/windows.js https://kimju7567.github.io/paper-planner/ ${{ matrix.channel }}
