@@ -46,8 +46,11 @@ async function folder(url) {
 
 (async () => {
   setTimeout(() => { say(false, 'timeout'); process.exit(1) }, 6e5).unref();
-  if (/^https/.test(URL_)) { const want = fs.readFileSync(page, 'utf8').replace(/\r\n/g, '\n'); let ok = false; for (let i = 0; i < 40 && !ok; i++) { ok = await fetch(URL_ + '?t=' + Date.now()).then(r => r.ok ? r.text() : '').then(t => t === want).catch(() => false); if (!ok) await wait(8000) } say(ok, 'address serves this version') }
-  await Promise.all([step('address', () => daily('address', URL_)), step('file', () => daily('file', pathToFileURL(page).href))]);
-  await step('folder', () => folder(URL_)); say(!errors.length, 'no script errors', errors.join(' ; '));
+  const disk = pathToFileURL(page).href;
+  await Promise.all([step('file', () => daily('file', disk)), step('folder', () => folder(disk))]);
+  const want = fs.readFileSync(page, 'utf8').replace(/\r\n/g, '\n'); let live = false;
+  for (let i = 0; i < 25 && !live; i++) { if (i) await wait(8000); live = await fetch(URL_ + '?t=' + Date.now()).then(r => r.ok ? r.text() : '').then(t => t === want).catch(() => false) }
+  say(live, 'address serves this version'); if (live) await step('address', () => daily('address', URL_));
+  say(!errors.length, 'no script errors', errors.join(' ; '));
   process.exit(failed ? 1 : 0);
 })();
